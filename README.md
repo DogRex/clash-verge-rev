@@ -98,6 +98,8 @@ Supports Windows (x64/x86), Linux (x64/arm64) and macOS 11+ (intel/apple).
 - 系统代理和守卫、`TUN(虚拟网卡)` 模式。
 - 可视化节点和规则编辑
 - WebDav 配置备份和同步
+- Linux deb/rpm 包提供 [`clash-verge-cli`](./docs/headless.md)，支持不启动 GUI
+  直接检查配置或运行内置 Mihomo 核心
 
 ### FAQ
 

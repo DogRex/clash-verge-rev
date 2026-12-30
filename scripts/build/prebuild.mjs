@@ -10,7 +10,7 @@ import { HttpsProxyAgent } from 'https-proxy-agent'
 import { extract } from 'tar'
 
 import { log_debug, log_error, log_info, log_success } from '../lib/log.mjs'
-
+import { prepareLinuxCli } from '../linux-cli-release.mjs'
 import { resolveServiceRelease } from './service-release.mjs'
 
 /** Prepares platform resources, caching versions and unchanged files unless `--force` is used. */
@@ -66,6 +66,13 @@ const SIDECAR_HOST = target
 
 const RESOURCES_DIR = path.join(cwd, 'src-tauri', 'resources')
 const SIDECAR_DIR = path.join(cwd, 'src-tauri', 'sidecar')
+const LINUX_CLI_SOURCE = path.join(
+  cwd,
+  'src-tauri',
+  'packages',
+  'linux',
+  'clash-verge-cli',
+)
 // Linux service binaries are bundled as externalBin sidecars (see tauri.linux.conf.json)
 const SERVICE_DIR = platform === 'linux' ? SIDECAR_DIR : RESOURCES_DIR
 
@@ -653,6 +660,15 @@ const resolveUnSetDnsScript = () =>
     localPath: path.join(cwd, 'scripts/macos/unset_dns.sh'),
   })
 
+async function resolveLinuxCli() {
+  await prepareLinuxCli({
+    source: LINUX_CLI_SOURCE,
+    sidecarDirectory: SIDECAR_DIR,
+    host: SIDECAR_HOST,
+  })
+  log_success('"clash-verge-cli" prepared')
+}
+
 const tasks = [
   {
     name: 'verge-mihomo',
@@ -690,6 +706,12 @@ const tasks = [
     func: resolveUnSetDnsScript,
     retry: 5,
     macosOnly: true,
+  },
+  {
+    name: 'clash-verge-cli',
+    func: resolveLinuxCli,
+    retry: 1,
+    linuxOnly: true,
   },
 ]
 

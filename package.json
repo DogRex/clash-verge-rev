@@ -31,6 +31,7 @@
     "typecheck": "tsrs -p . --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:linux-cli": "node --test scripts/clash-verge-cli.test.mjs",
     "knip:check": "knip",
     "knip:production": "knip --strict",
     "knip:report": "knip --no-exit-code"

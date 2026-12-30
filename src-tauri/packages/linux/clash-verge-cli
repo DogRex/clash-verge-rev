@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+PROGRAM_NAME="${0##*/}"
+DEFAULT_CONFIG="/etc/clash-verge/config.yaml"
+
+usage() {
+  cat <<EOF
+Usage:
+  $PROGRAM_NAME run [OPTIONS] [-- MIHOMO_ARGS...]
+  $PROGRAM_NAME check [OPTIONS] [-- MIHOMO_ARGS...]
+  $PROGRAM_NAME version [--core PATH]
+  $PROGRAM_NAME help
+
+Run Clash Verge's bundled Mihomo core without starting the desktop application.
+
+Commands:
+  run       Run Mihomo in the foreground.
+  check     Validate the configuration and exit.
+  version   Print the Mihomo core version.
+  help      Print this help.
+
+Options:
+  -f, --config PATH    Mihomo configuration file.
+                       Default: \$CLASH_VERGE_CONFIG or $DEFAULT_CONFIG
+  -d, --data-dir PATH  Mihomo data directory.
+                       Default: \$CLASH_VERGE_DATA_DIR or the config directory
+  -c, --core PATH      Mihomo executable.
+                       Default: \$CLASH_VERGE_MIHOMO, a sibling
+                       verge-mihomo binary, or verge-mihomo from PATH
+  -h, --help           Print command help.
+
+The run command replaces this process with Mihomo. Signals, logs, and the exit
+status therefore pass directly between Mihomo and a supervisor such as systemd.
+EOF
+}
+
+fail() {
+  printf '%s: %s\n' "$PROGRAM_NAME" "$1" >&2
+  exit 2
+}
+
+require_value() {
+  local option="$1"
+  local value="${2-}"
+  [[ -n "$value" ]] || fail "$option requires a value"
+}
+
+resolve_core() {
+  local requested="$1"
+  local script_path
+  local sibling
+
+  if [[ -n "$requested" ]]; then
+    if [[ "$requested" == */* ]]; then
+      [[ -x "$requested" ]] || fail "Mihomo core is not executable: $requested"
+      printf '%s\n' "$requested"
+      return
+    fi
+    command -v -- "$requested" 2>/dev/null || fail "Mihomo core was not found in PATH: $requested"
+    return
+  fi
+
+  script_path="$(readlink -f -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+  sibling="${script_path%/*}/verge-mihomo"
+  if [[ -x "$sibling" ]]; then
+    printf '%s\n' "$sibling"
+    return
+  fi
+
+  command -v -- verge-mihomo 2>/dev/null ||
+    fail "Mihomo core was not found; use --core or CLASH_VERGE_MIHOMO"
+}
+
+run_or_check() {
+  local mode="$1"
+  shift
+
+  local config="${CLASH_VERGE_CONFIG:-$DEFAULT_CONFIG}"
+  local data_dir="${CLASH_VERGE_DATA_DIR:-}"
+  local core="${CLASH_VERGE_MIHOMO:-}"
+  local -a mihomo_args=()
+
+  while (($# > 0)); do
+    case "$1" in
+      -f | --config)
+        require_value "$1" "${2-}"
+        config="$2"
+        shift 2
+        ;;
+      -d | --data-dir)
+        require_value "$1" "${2-}"
+        data_dir="$2"
+        shift 2
+        ;;
+      -c | --core)
+        require_value "$1" "${2-}"
+        core="$2"
+        shift 2
+        ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      --)
+        shift
+        mihomo_args=("$@")
+        break
+        ;;
+      *)
+        fail "unknown option for $mode: $1"
+        ;;
+    esac
+  done
+
+  [[ -f "$config" && -r "$config" ]] || fail "configuration file is not readable: $config"
+  if [[ -z "$data_dir" ]]; then
+    data_dir="$(dirname -- "$config")"
+  fi
+  [[ -d "$data_dir" ]] || fail "data directory does not exist: $data_dir"
+
+  core="$(resolve_core "$core")"
+  if [[ "$mode" == "check" ]]; then
+    exec "$core" -t -d "$data_dir" -f "$config" "${mihomo_args[@]}"
+  fi
+  exec "$core" -d "$data_dir" -f "$config" "${mihomo_args[@]}"
+}
+
+core_version() {
+  local core="${CLASH_VERGE_MIHOMO:-}"
+
+  while (($# > 0)); do
+    case "$1" in
+      -c | --core)
+        require_value "$1" "${2-}"
+        core="$2"
+        shift 2
+        ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      *)
+        fail "unknown option for version: $1"
+        ;;
+    esac
+  done
+
+  core="$(resolve_core "$core")"
+  exec "$core" -v
+}
+
+case "${1-}" in
+  run | check)
+    command_name="$1"
+    shift
+    run_or_check "$command_name" "$@"
+    ;;
+  version)
+    shift
+    core_version "$@"
+    ;;
+  help | -h | --help | "")
+    usage
+    ;;
+  *)
+    fail "unknown command: $1"
+    ;;
+esac

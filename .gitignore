@@ -15,4 +15,5 @@ target
 .vfox.toml
 .vfox
 .claude
+.code-review-graph
 .zed

@@ -5,7 +5,7 @@
     "targets": ["deb", "rpm"],
     "linux": {
       "deb": {
-        "depends": ["openssl", "libayatana-appindicator3-1"],
+        "depends": ["bash", "openssl", "libayatana-appindicator3-1"],
         "desktopTemplate": "./packages/linux/clash-verge.desktop",
         "provides": ["clash-verge"],
         "conflicts": ["clash-verge"],
@@ -14,7 +14,7 @@
         "preRemoveScript": "./packages/linux/pre-remove.sh"
       },
       "rpm": {
-        "depends": ["openssl", "libayatana-appindicator-gtk3"],
+        "depends": ["bash", "openssl", "libayatana-appindicator-gtk3"],
         "recommends": ["policycoreutils", "policycoreutils-python-utils"],
         "desktopTemplate": "./packages/linux/clash-verge.desktop",
         "provides": ["clash-verge"],
@@ -28,6 +28,7 @@
       "./sidecar/clash-verge-service",
       "./sidecar/clash-verge-service-install",
       "./sidecar/clash-verge-service-uninstall",
+      "./sidecar/clash-verge-cli",
       "./sidecar/verge-mihomo"
     ]
   }
